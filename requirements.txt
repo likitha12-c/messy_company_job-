@@ -1,16 +1,7 @@
-<<<<<<< HEAD
 streamlit
 pandas
 numpy
 matplotlib
 seaborn
 scikit-learn
-=======
-streamlit
-pandas
-numpy
-matplotlib
-seaborn
-scikit-learn
->>>>>>> f4a566fa8a3b9793c509cc45bf82d0654e240bf6
 plotly
