@@ -8,8 +8,11 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
+from sklearn.base import clone
+from sklearn.exceptions import NotFittedError
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 from sklearn.model_selection import train_test_split
+from sklearn.utils.validation import check_is_fitted
 
 warnings.filterwarnings("ignore")
 
@@ -329,6 +332,20 @@ if raw_df is None:
 
 data = build_dashboard_data(raw_df)
 X_train, X_test, y_train, y_test = build_model_frame(raw_df)
+
+
+# If the saved pickle was never trained, fit it on the training split so the app works.
+@st.cache_resource(show_spinner="Saved model was not trained - fitting it now...")
+def ensure_fitted(_model, _X, _y):
+    try:
+        check_is_fitted(_model)
+        return _model
+    except NotFittedError:
+        return clone(_model).fit(_X[FEATURES], _y)
+
+
+model = ensure_fitted(model, X_train, y_train)
+category_options = get_category_options(model)   # re-read now that the encoder is fitted
 
 # ------------------------- SIDEBAR: NAV + FILTERS -------------------------
 PAGES = [
