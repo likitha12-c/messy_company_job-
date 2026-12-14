@@ -8,7 +8,11 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
-from sklearn.base import clone
+from sklearn.compose import ColumnTransformer
+from sklearn.impute import SimpleImputer
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder
+from sklearn.tree import DecisionTreeRegressor
 from sklearn.exceptions import NotFittedError
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 from sklearn.model_selection import train_test_split
@@ -334,14 +338,27 @@ data = build_dashboard_data(raw_df)
 X_train, X_test, y_train, y_test = build_model_frame(raw_df)
 
 
-# If the saved pickle was never trained, fit it on the training split so the app works.
-@st.cache_resource(show_spinner="Saved model was not trained - fitting it now...")
+# If the saved pickle is untrained or incompatible with this scikit-learn version,
+# build a brand-new pipeline and fit it on the training split.
+def build_fresh_pipeline():
+    cat_cols = [c for c in FEATURES if c not in NUM_FEATURES]
+    pre = ColumnTransformer([
+        ("num", SimpleImputer(strategy="median"), NUM_FEATURES),
+        ("cat", Pipeline([("imputer", SimpleImputer(strategy="most_frequent")),
+                          ("encoder", OneHotEncoder(handle_unknown="ignore"))]), cat_cols),
+    ])
+    return Pipeline([("preprocessor", pre),
+                     ("regressor", DecisionTreeRegressor(max_depth=5, random_state=42))])
+
+
+@st.cache_resource(show_spinner="Preparing model...")
 def ensure_fitted(_model, _X, _y):
     try:
         check_is_fitted(_model)
+        _model.predict(_X[FEATURES].head(2))      # make sure the pickle really works here
         return _model
-    except NotFittedError:
-        return clone(_model).fit(_X[FEATURES], _y)
+    except Exception:                             # noqa: BLE001  (unfitted OR version-incompatible)
+        return build_fresh_pipeline().fit(_X[FEATURES], _y)
 
 
 model = ensure_fitted(model, X_train, y_train)
